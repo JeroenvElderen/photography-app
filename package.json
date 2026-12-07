@@ -15,8 +15,8 @@
     "react-native": "0.85.x",
     "react-native-safe-area-context": "~5.7.0",
     "expo-image-picker": "~56.0.25",
-    "lucide-react-native": "^0.468.0",
-    "react-native-svg": "^15.15.0"
+    "lucide-react-native": "0.562.0",
+    "react-native-svg": "15.15.4"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",
