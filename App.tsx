@@ -1,0 +1,145 @@
+import React, { useMemo, useState } from 'react';
+import { Alert, Image, ImageBackground, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { House, Compass, Plus, Trophy, UserRound, SlidersHorizontal, Search, Heart, Ellipsis, X, Mountain, PawPrint, Zap, Camera, Check, Bookmark, ImagePlus } from 'lucide-react-native';
+import * as ImagePicker from 'expo-image-picker';
+
+const C = { bg:'#080C15', panel:'#141B29', line:'#293243', text:'#F5F5FA', muted:'#A5A9B8', purple:'#A66AF2', accent:'#7739BC' };
+const levels = ['Beginner','Hobbyist','Intermediate','Advanced','Professional'];
+const genres = ['Animals','Nature','Portraits','Action','Street','Architecture','Macro','Travel','Other'];
+const devices = ['Phone','DSLR','Mirrorless','Other'];
+const edits = ['Unedited','Light editing','Creative editing'];
+type Photo = {id:string; uri:string; title:string; author:string; genre:string; level:string; device:string; edit:string; likes:number; ratio:number; own?:boolean};
+const image = (id:string) => 'https://images.unsplash.com/'+id+'?auto=format&fit=crop&w=800&q=85';
+const initial:Photo[] = [
+{id:'1',uri:image('photo-1558788353-f76d92427f16'),title:'A loyal companion',author:'Demo photographer',genre:'Animals',level:'Intermediate',device:'DSLR',edit:'Light editing',likes:2800,ratio:.70},
+{id:'2',uri:image('photo-1470770841072-f978cf4d019e'),title:'Quiet waters',author:'Demo photographer',genre:'Nature',level:'Professional',device:'Mirrorless',edit:'Creative editing',likes:1900,ratio:1.45},
+{id:'3',uri:image('photo-1552053831-71594a27632d'),title:'Best friend',author:'Demo photographer',genre:'Animals',level:'Beginner',device:'Phone',edit:'Unedited',likes:340,ratio:1.03},
+{id:'4',uri:image('photo-1441974231531-c6227db76b6e'),title:'Into the woods',author:'Demo photographer',genre:'Nature',level:'Hobbyist',device:'Phone',edit:'Light editing',likes:1200,ratio:1.55},
+{id:'5',uri:image('photo-1464822759023-fed622ff2c3b'),title:'Above the clouds',author:'Demo photographer',genre:'Nature',level:'Advanced',device:'DSLR',edit:'Light editing',likes:987,ratio:1.36},
+{id:'6',uri:image('photo-1517849845537-4d257902454a'),title:'Curious eyes',author:'Demo photographer',genre:'Animals',level:'Beginner',device:'Phone',edit:'Unedited',likes:160,ratio:.88},
+{id:'7',uri:image('photo-1534528741775-53994a69da69'),title:'A quiet moment',author:'Demo photographer',genre:'Portraits',level:'Advanced',device:'Mirrorless',edit:'Creative editing',likes:612,ratio:.76},
+{id:'8',uri:image('photo-1500530855697-b586d89ba3ee'),title:'On the road',author:'Demo photographer',genre:'Travel',level:'Hobbyist',device:'Phone',edit:'Unedited',likes:240,ratio:1.2}
+];
+const tabs = [{label:'Home',Icon:House},{label:'Discover',Icon:Compass},{label:'Create',Icon:Plus},{label:'Competition',Icon:Trophy},{label:'Profile',Icon:UserRound}] as const;
+type Tab = typeof tabs[number]['label'];
+type Filters = {level:string[];device:string[];edit:string[];genre:string[]};
+const empty = ():Filters => ({level:[],device:[],edit:[],genre:[]});
+const count = (n:number) => n>=1000?(n/1000).toFixed(1)+'K':String(n);
+function Chip({label,active,onPress,Icon}:{label:string;active:boolean;onPress:()=>void;Icon?:React.ComponentType<any>}) {
+ return <Pressable accessibilityRole="button" accessibilityState={{selected:active}} onPress={onPress} style={[s.chip,active&&s.chipActive]}>{Icon&&<Icon size={16} color={active?C.purple:C.text}/>}<Text style={[s.chipText,active&&{color:C.purple}]}>{label}</Text></Pressable>;
+}
+function AppScreen(){
+ const {width}=useWindowDimensions();
+ const [tab,setTab]=useState<Tab>('Home');
+ const [photos,setPhotos]=useState(initial);
+ const [filters,setFilters]=useState<Filters>(empty);
+ const [draft,setDraft]=useState<Filters>(empty);
+ const [filterOpen,setFilterOpen]=useState(false);
+ const [query,setQuery]=useState('');
+ const [searchOpen,setSearchOpen]=useState(false);
+ const [liked,setLiked]=useState<string[]>([]);
+ const [saved,setSaved]=useState<string[]>([]);
+ const [preview,setPreview]=useState<Photo|null>(null);
+ const [sort,setSort]=useState('Recommended');
+ const [newUri,setNewUri]=useState('');
+ const [newTitle,setNewTitle]=useState('');
+ const [newGenre,setNewGenre]=useState('Animals');
+ const [newLevel,setNewLevel]=useState('Beginner');
+ const [newDevice,setNewDevice]=useState('Phone');
+ const [newEdit,setNewEdit]=useState('Unedited');
+ const [profileMode,setProfileMode]=useState('Portfolio');
+ const [joined,setJoined]=useState<string[]>([]);
+ const activeCount=Object.values(filters).reduce((a,b)=>a+b.length,0);
+ const toggle=(list:string[],v:string)=>list.includes(v)?list.filter(x=>x!==v):[...list,v];
+ const like=(id:string)=>setLiked(old=>toggle(old,id));
+ const save=(id:string)=>setSaved(old=>toggle(old,id));
+ const visible=useMemo(()=>{
+  const q=query.trim().toLowerCase();
+  const result=photos.filter(p=>(!q||[p.title,p.author,p.genre,p.level,p.device].join(' ').toLowerCase().includes(q))&&(!filters.genre.length||filters.genre.includes(p.genre))&&(!filters.level.length||filters.level.includes(p.level))&&(!filters.device.length||filters.device.includes(p.device))&&(!filters.edit.length||filters.edit.includes(p.edit)));
+  return sort==='Most liked'?[...result].sort((a,b)=>b.likes-a.likes):result;
+ },[photos,filters,query,sort]);
+ const colWidth=(Math.min(width,700)-36)/2;
+ function openFilters(){setDraft({...filters});setFilterOpen(true);}
+ async function pick(){
+  try{
+   const r=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:0.85});
+   if(!r.canceled){setNewUri(r.assets[0].uri);}
+  }catch{Alert.alert('Photo selection failed','Please try selecting a photo again.');}
+ }
+ function publish(){
+  if(!newUri||!newTitle.trim()){Alert.alert('Add a photo and title');return;}
+  setPhotos(old=>[{id:'local-'+Date.now(),uri:newUri,title:newTitle.trim(),author:'You',genre:newGenre,level:newLevel,device:newDevice,edit:newEdit,likes:0,ratio:.82,own:true},...old]);
+  setNewUri('');setNewTitle('');setFilters(empty());setQuery('');setSort('Recommended');setTab('Home');
+ }
+ function tile(p:Photo){
+  return <Pressable key={p.id} accessibilityLabel={'Open '+p.title} onPress={()=>setPreview(p)} style={[s.tile,{width:colWidth,height:colWidth/p.ratio}]}>
+   <Image source={{uri:p.uri}} style={StyleSheet.absoluteFill} resizeMode="cover"/>
+   <View style={s.tileBottom}>
+    <Pressable accessibilityLabel={liked.includes(p.id)?'Unlike photo':'Like photo'} hitSlop={8} onPress={e=>{e.stopPropagation();like(p.id);}} style={s.inline}><Heart size={19} color={liked.includes(p.id)?C.purple:'#fff'} fill={liked.includes(p.id)?C.purple:'transparent'}/><Text style={s.tileText}>{count(p.likes+(liked.includes(p.id)?1:0))}</Text></Pressable>
+    <Pressable accessibilityLabel="Photo details" hitSlop={8} onPress={e=>{e.stopPropagation();setPreview(p);}}><Ellipsis size={22} color="#fff"/></Pressable>
+   </View>
+  </Pressable>;
+ }
+ function masonry(items:Photo[]){
+  const cols:Photo[][]=[[],[]]; const h=[0,0];
+  items.forEach(p=>{const i=h[0]<=h[1]?0:1;cols[i].push(p);h[i]+=1/p.ratio+.05;});
+  return items.length?<View style={s.masonry}>{cols.map((col,i)=><View key={i} style={{gap:8}}>{col.map(tile)}</View>)}</View>:<View style={s.empty}><Camera size={36} color={C.muted}/><Text style={s.heading}>No photographs found</Text><Text style={s.muted}>Try another filter or search.</Text><Chip label="Reset filters" active onPress={()=>{setFilters(empty());setQuery('');setSort('Recommended');}}/></View>;
+ }
+ function field(title:string,values:string[],key:keyof Filters){
+  return <View style={s.section}><Text style={s.heading}>{title}</Text><View style={s.wrap}>{values.map(v=><Chip key={v} label={v} active={draft[key].includes(v)} onPress={()=>setDraft(old=>({...old,[key]:toggle(old[key],v)}))}/>)}</View></View>;
+ }
+ const competitions=[{title:'Animal Expressions',description:'Capture personality through animal photography.',genre:'Animals',level:'All skill levels'},{title:'The Art of Light',description:'Explore creative use of natural light.',genre:'Nature',level:'Beginner to advanced'},{title:'One Extraordinary Frame',description:'Tell a story through one photograph.',genre:'Open',level:'All skill levels'}];
+ return <SafeAreaView style={s.safe}>
+  <StatusBar barStyle="light-content"/>
+  <View style={s.shell}>
+   <View style={s.header}><Pressable onPress={()=>setTab('Home')} style={s.inline}><Mountain size={35} color={C.purple} strokeWidth={2.2}/><View><Text style={s.brand}>AtlasLens</Text><Text style={s.brandSub}>P H O T O G R A P H Y</Text></View></Pressable><View style={s.inline}><Pressable accessibilityLabel="Search photographs" style={s.iconButton} onPress={()=>{setTab('Home');setSearchOpen(v=>!v);}}><Search size={23} color={C.text}/></Pressable><Pressable accessibilityLabel="Your profile" style={s.avatar} onPress={()=>setTab('Profile')}><UserRound size={20} color={C.purple}/></Pressable></View></View>
+   {(tab==='Home'||tab==='Discover')&&<>
+    {searchOpen&&<TextInput autoFocus placeholder="Search photographs, genres, equipment…" placeholderTextColor={C.muted} value={query} onChangeText={setQuery} style={s.input}/>}
+    <View style={s.filterRow}><Pressable accessibilityLabel="Advanced photography filters" onPress={openFilters} style={s.filterButton}><SlidersHorizontal size={21} color="#fff"/>{activeCount>0&&<View style={s.dot}/>}</Pressable><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:7,alignItems:'center',paddingRight:12}}>
+     <Chip label="All" active={!filters.genre.length} onPress={()=>setFilters(old=>({...old,genre:[]}))}/>
+     {genres.map((g,i)=><Chip key={g} label={g} Icon={[PawPrint,Mountain,UserRound,Zap][i]} active={filters.genre.includes(g)} onPress={()=>setFilters(old=>({...old,genre:toggle(old.genre,g)}))}/>)}
+    </ScrollView></View>
+    {activeCount>0&&<Text style={s.filterInfo}>{visible.length} photographs · {activeCount} active filters</Text>}
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.feed}>{tab==='Discover'&&<View style={s.section}><Text style={s.pageTitle}>Discover</Text><Text style={s.muted}>Explore photography from every skill level.</Text></View>}{masonry(visible)}</ScrollView>
+   </>}
+   {tab==='Create'&&<ScrollView contentContainerStyle={s.page}>
+    <Text style={s.pageTitle}>Create</Text><Text style={s.muted}>Add a photograph to your local demo portfolio.</Text>
+    <Pressable onPress={pick} style={s.upload}>{newUri?<Image source={{uri:newUri}} style={StyleSheet.absoluteFill} resizeMode="cover"/>:<><ImagePlus size={38} color={C.purple}/><Text style={s.heading}>Choose photograph</Text><Text style={s.muted}>From your photo library</Text></>}</Pressable>
+    <TextInput value={newTitle} onChangeText={setNewTitle} placeholder="Give your photo a title" placeholderTextColor={C.muted} style={s.input}/>
+    {([{title:'Genre',items:genres,value:newGenre,set:setNewGenre},{title:'Skill level',items:levels,value:newLevel,set:setNewLevel},{title:'Equipment',items:devices,value:newDevice,set:setNewDevice},{title:'Editing',items:edits,value:newEdit,set:setNewEdit}]).map(f=><View key={f.title} style={s.section}><Text style={s.heading}>{f.title}</Text><View style={s.wrap}>{f.items.map(v=><Chip key={v} label={v} active={v===f.value} onPress={()=>f.set(v)}/>)}</View></View>)}
+    <Pressable style={s.primary} onPress={publish}><Text style={s.primaryText}>Add to portfolio</Text></Pressable>
+   </ScrollView>}
+   {tab==='Competition'&&<ScrollView contentContainerStyle={s.page}>
+    <Text style={s.pageTitle}>Competitions</Text><Text style={s.muted}>Sample challenges · no live voting yet</Text>
+    {competitions.map((c,i)=><View style={s.compCard} key={c.title}><ImageBackground source={{uri:initial[i].uri}} style={s.compImage} imageStyle={{borderRadius:15}}><View style={s.compShade}><Text style={s.compTitle}>{c.title}</Text></View></ImageBackground><Text style={s.muted}>{c.genre} · {c.level}</Text><Text style={s.body}>{c.description}</Text><Pressable style={s.primary} onPress={()=>setJoined(old=>toggle(old,c.title))}><Text style={s.primaryText}>{joined.includes(c.title)?'Leave demo challenge':'Join demo challenge'}</Text></Pressable></View>)}
+   </ScrollView>}
+   {tab==='Profile'&&<ScrollView contentContainerStyle={s.feed}>
+    <View style={s.profile}><View style={[s.avatar,{width:76,height:76}]}><UserRound color={C.purple} size={36}/></View><Text style={s.pageTitle}>Your portfolio</Text><Text style={s.muted}>Local preview · no account connected</Text><View style={s.wrap}><Chip label={'Portfolio · '+photos.filter(p=>p.own).length} active={profileMode==='Portfolio'} onPress={()=>setProfileMode('Portfolio')}/><Chip label={'Saved · '+saved.length} active={profileMode==='Saved'} onPress={()=>setProfileMode('Saved')}/></View></View>
+    {masonry(photos.filter(p=>profileMode==='Saved'?saved.includes(p.id):p.own))}
+   </ScrollView>}
+   <View style={s.nav}>{tabs.map(({label,Icon})=><Pressable key={label} accessibilityRole="tab" accessibilityState={{selected:tab===label}} accessibilityLabel={label} onPress={()=>setTab(label)} style={s.navItem}>{label==='Create'?<View style={s.create}><Icon size={31} color="#fff"/></View>:<Icon size={25} color={tab===label?C.purple:C.muted} strokeWidth={1.8}/>}<Text numberOfLines={1} style={[s.navLabel,tab===label&&{color:C.purple}]}>{label}</Text></Pressable>)}</View>
+  </View>
+  <Modal visible={filterOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={()=>setFilterOpen(false)}><SafeAreaView style={s.modal}>
+   <View style={s.modalHead}><View><Text style={s.pageTitle}>Refine your feed</Text><Text style={s.muted}>Find photography at every skill level.</Text></View><Pressable accessibilityLabel="Close filters" onPress={()=>setFilterOpen(false)}><X size={25} color={C.text}/></Pressable></View>
+   <ScrollView contentContainerStyle={{padding:20,gap:20}}>{field('Photography skill level',levels,'level')}{field('Photography genre',genres,'genre')}{field('Equipment',devices,'device')}{field('Editing style',edits,'edit')}<View style={s.section}><Text style={s.heading}>Sort by</Text><View style={s.wrap}>{['Recommended','Most liked'].map(v=><Chip key={v} label={v} active={sort===v} onPress={()=>setSort(v)}/>)}</View></View></ScrollView>
+   <View style={s.modalFooter}><Pressable onPress={()=>{setDraft(empty());setSort('Recommended');}} style={s.secondary}><Text style={s.body}>Clear all</Text></Pressable><Pressable onPress={()=>{setFilters(draft);setFilterOpen(false);}} style={[s.primary,{flex:1}]}><Text style={s.primaryText}>Apply filters</Text></Pressable></View>
+  </SafeAreaView></Modal>
+  <Modal visible={!!preview} animationType="slide" presentationStyle="pageSheet" onRequestClose={()=>setPreview(null)}><SafeAreaView style={s.modal}>{preview&&<><View style={s.modalHead}><Text style={s.heading}>Photograph</Text><Pressable accessibilityLabel="Close photo" onPress={()=>setPreview(null)}><X size={25} color={C.text}/></Pressable></View><ScrollView contentContainerStyle={s.page}><Image source={{uri:preview.uri}} style={{width:'100%',aspectRatio:preview.ratio,borderRadius:17,backgroundColor:C.panel}} resizeMode="contain"/><Text style={s.pageTitle}>{preview.title}</Text><Text style={s.muted}>{preview.author}</Text><View style={s.inline}><Pressable onPress={()=>like(preview.id)} style={s.secondary}><Heart color={C.purple} size={21} fill={liked.includes(preview.id)?C.purple:'transparent'}/><Text style={s.body}>{count(preview.likes+(liked.includes(preview.id)?1:0))}</Text></Pressable><Pressable onPress={()=>save(preview.id)} style={s.secondary}><Bookmark color={C.purple} size={21} fill={saved.includes(preview.id)?C.purple:'transparent'}/><Text style={s.body}>{saved.includes(preview.id)?'Saved':'Save'}</Text></Pressable></View><View style={s.wrap}>{[preview.genre,preview.level,preview.device,preview.edit].map((v,i)=><View key={i} style={s.chip}><Text style={s.chipText}>{v}</Text></View>)}</View></ScrollView></>}</SafeAreaView></Modal>
+ </SafeAreaView>;
+}
+export default function App(){return <SafeAreaProvider><AppScreen/></SafeAreaProvider>;}
+const s=StyleSheet.create({
+ safe:{flex:1,backgroundColor:C.bg},shell:{flex:1,width:'100%',maxWidth:700,alignSelf:'center'},
+ header:{height:74,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:17},inline:{flexDirection:'row',alignItems:'center',gap:9},brand:{color:C.text,fontSize:27,fontWeight:'500',letterSpacing:-.8},brandSub:{color:C.muted,fontSize:8,letterSpacing:1.1,marginTop:1},
+ avatar:{height:39,width:39,borderRadius:40,borderColor:'#7049A0',borderWidth:1,backgroundColor:C.panel,alignItems:'center',justifyContent:'center'},iconButton:{padding:7},
+ filterRow:{flexDirection:'row',alignItems:'center',gap:9,paddingLeft:14,paddingBottom:11},filterButton:{width:43,height:43,borderRadius:22,backgroundColor:C.accent,justifyContent:'center',alignItems:'center'},dot:{position:'absolute',right:4,top:4,width:9,height:9,borderRadius:5,backgroundColor:'#fff'},
+ chip:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,paddingHorizontal:13,paddingVertical:9,borderRadius:24,borderColor:C.line,borderWidth:1,backgroundColor:C.panel},chipActive:{borderColor:C.purple,backgroundColor:'#201531'},chipText:{color:C.text,fontSize:13,fontWeight:'500'},filterInfo:{color:C.muted,fontSize:12,marginHorizontal:14,marginBottom:8},
+ feed:{paddingHorizontal:14,paddingBottom:18},masonry:{flexDirection:'row',gap:8,justifyContent:'center'},tile:{backgroundColor:C.panel,borderRadius:15,overflow:'hidden'},tileBottom:{position:'absolute',bottom:0,left:0,right:0,backgroundColor:'rgba(0,0,0,0.44)',flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:9},tileText:{color:'#fff',fontSize:12,fontWeight:'600'},
+ nav:{flexDirection:'row',alignItems:'center',justifyContent:'space-around',backgroundColor:'#141B27',borderWidth:1,borderColor:C.line,borderRadius:27,marginHorizontal:12,marginTop:6,marginBottom:5,paddingVertical:9},navItem:{flex:1,alignItems:'center',justifyContent:'center',gap:4,minHeight:50},navLabel:{color:C.muted,fontSize:10,fontWeight:'500'},create:{width:45,height:45,backgroundColor:C.accent,borderRadius:24,justifyContent:'center',alignItems:'center',borderWidth:1,borderColor:C.purple},
+ page:{padding:18,gap:16,paddingBottom:24},pageTitle:{fontSize:26,fontWeight:'700',color:C.text},heading:{fontSize:17,fontWeight:'600',color:C.text},body:{fontSize:15,color:C.text},muted:{fontSize:13,color:C.muted,lineHeight:19},section:{gap:10},wrap:{flexDirection:'row',flexWrap:'wrap',gap:8},input:{backgroundColor:C.panel,borderWidth:1,borderColor:C.line,borderRadius:13,color:C.text,fontSize:15,padding:13,marginHorizontal:14,marginBottom:10},
+ upload:{height:230,backgroundColor:C.panel,borderRadius:18,borderWidth:1,borderColor:C.line,alignItems:'center',justifyContent:'center',gap:10,overflow:'hidden'},
+ primary:{backgroundColor:C.accent,borderRadius:14,minHeight:48,alignItems:'center',justifyContent:'center',padding:13},primaryText:{color:'#fff',fontWeight:'700',fontSize:15},secondary:{flexDirection:'row',gap:8,backgroundColor:C.panel,borderRadius:13,padding:13,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:C.line},
+ modal:{flex:1,backgroundColor:C.bg},modalHead:{padding:20,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,borderBottomWidth:1,borderBottomColor:C.line},modalFooter:{flexDirection:'row',padding:18,gap:12,borderTopWidth:1,borderTopColor:C.line},
+ empty:{paddingVertical:70,alignItems:'center',gap:12},profile:{alignItems:'center',padding:22,gap:12},compCard:{padding:12,borderRadius:19,backgroundColor:C.panel,gap:11,borderWidth:1,borderColor:C.line},compImage:{height:155,justifyContent:'flex-end'},compShade:{padding:12,backgroundColor:'rgba(0,0,0,.4)',borderBottomLeftRadius:15,borderBottomRightRadius:15},compTitle:{fontSize:21,color:'#fff',fontWeight:'700'}
+});
