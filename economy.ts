@@ -1,6 +1,6 @@
 // AtlasLens local economy rules. Production awards and debits must be server-authoritative.
 export const ranks = [
- {name:'Explorer',xp:0,coins:100,perk:'Publish, vote, comment and enter Starter competitions'},
+ {name:'Explorer',xp:0,coins:100,perk:'Publish, vote, comment and enter any competition'},
  {name:'Observer',xp:200,coins:50,perk:'Create photography collections'},
  {name:'Creator',xp:500,coins:100,perk:'Personalise portfolio layouts'},
  {name:'Artisan',xp:1200,coins:200,perk:'Create private photography challenges'},
@@ -11,13 +11,6 @@ export const ranks = [
  {name:'Icon',xp:40000,coins:2000,perk:'Apply to judge official competitions'},
  {name:'Legend',xp:75000,coins:5000,perk:'Apply to organise championships and advise the community'}
 ] as const;
-export const tiers = [
- {name:'Starter',fee:5,minRank:0},{name:'Bronze',fee:10,minRank:0},
- {name:'Silver',fee:25,minRank:1},{name:'Gold',fee:50,minRank:3},
- {name:'Platinum',fee:100,minRank:4},{name:'Diamond',fee:250,minRank:6},
- {name:'Championship',fee:500,minRank:9}
-] as const;
-export type Tier=typeof tiers[number];
 export const PHOTO_XP=20;
 export const WIN_XP=300;
 export const rewardCutoff=(participants:number)=>Math.max(0,Math.min(50,Math.floor((Math.floor(participants)-1)/10)*10));
