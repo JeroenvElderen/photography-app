@@ -24,7 +24,10 @@ export function attachAuthRefresh(){
 }
 export type { Session };
 export type CloudPhoto={id:string;uri:string;title:string;description:string;author:string;genre:string;level:string;device:string;edit:string;ratio:number;likes:number;own:boolean;metadata?:PhotoMetadata};
+export type ChallengeDraft={id:string;title:string;description:string;visibility:string;kind:string};
 export type Snapshot={
+ isOwner:boolean;
+ challengeDrafts:ChallengeDraft[];
  profile:{display_name:string;bio:string};
  progress:{photo_count:number;competition_xp:number;wins:number;xp:number};
  transactions:WalletTransaction[];
@@ -35,15 +38,17 @@ export type Snapshot={
 type FeedRow={id:string;user_id:string;storage_path:string;title:string;description:string;author:string;author_xp:number;genre:string;device:string;edit:string;ratio:number;likes:number};
 export async function loadSnapshot(userId:string):Promise<Snapshot>{
  const db=getClient();
- const [profile,progress,ledger,feed,likes,saves]=await Promise.all([
+ const [profile,progress,ledger,feed,likes,saves,role,drafts]=await Promise.all([
   db.from('profiles').select('display_name,bio').eq('id',userId).single(),
   db.from('account_progress').select('photo_count,competition_xp,wins,xp').eq('user_id',userId).single(),
   db.from('lenscoin_ledger').select('id,label,amount').eq('user_id',userId).order('created_at',{ascending:false}),
   db.rpc('atlas_feed',{p_limit:100,p_offset:0}),
   db.from('photo_likes').select('photo_id').eq('user_id',userId),
-  db.from('photo_saves').select('photo_id').eq('user_id',userId)
+  db.from('photo_saves').select('photo_id').eq('user_id',userId),
+  db.from('account_roles').select('role').eq('user_id',userId).maybeSingle(),
+  db.from('challenge_drafts').select('id,title,description,visibility,kind').eq('host_id',userId).order('created_at',{ascending:false})
  ]);
- for(const result of [profile,progress,ledger,feed,likes,saves])if(result.error)throw new Error(result.error.message);
+ for(const result of [profile,progress,ledger,feed,likes,saves,role,drafts])if(result.error)throw new Error(result.error.message);
  const rows=(feed.data??[]) as FeedRow[];
  const liked=(likes.data??[]).map(r=>r.photo_id as string);
  const meta=rows.length?await db.from('photos').select('id,metadata').in('id',rows.map(r=>r.id)):null;
@@ -54,6 +59,7 @@ export async function loadSnapshot(userId:string):Promise<Snapshot>{
  if(signed?.error)throw new Error(signed.error.message);
  const links=new Map((signed?.data??[]).map(x=>[x.path,x.signedUrl]));
  return {
+  isOwner:role.data?.role==='owner',challengeDrafts:(drafts.data??[]) as ChallengeDraft[],
   profile:profile.data as Snapshot['profile'],progress:progress.data as Snapshot['progress'],
   transactions:(ledger.data??[]) as WalletTransaction[],
   photos:rows.flatMap(r=>{const uri=links.get(r.storage_path);if(!uri)return [];return [{id:r.id,uri,title:r.title,description:r.description,author:r.author,genre:r.genre,level:progression(0,r.author_xp).rank,device:r.device,edit:r.edit,ratio:r.ratio,likes:Math.max(0,Number(r.likes)-(liked.includes(r.id)?1:0)),own:r.user_id===userId,metadata:metadata.get(r.id)??{}}];}),
@@ -123,4 +129,10 @@ export async function setCloudReaction(userId:string,photoId:string,type:'like'|
  const db=getClient();
  const result=active?await db.from(table).insert({user_id:userId,photo_id:photoId}):await db.from(table).delete().eq('user_id',userId).eq('photo_id',photoId);
  if(result.error&&!(active&&result.error.code==='23505'))throw new Error(result.error.message);
+}
+
+export async function createChallengeDraft(data:{title:string;description:string;visibility:string;kind:string}):Promise<string>{
+ const {data:id,error}=await getClient().rpc('atlas_create_challenge_draft',{p_title:data.title,p_description:data.description,p_visibility:data.visibility,p_kind:data.kind});
+ if(error)throw new Error(error.message);
+ return id as string;
 }
