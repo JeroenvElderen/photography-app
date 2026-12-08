@@ -44,7 +44,7 @@ begin
  select xp into account_xp from public.account_progress where user_id=u;
  if not found then raise exception 'Account not initialized'; end if;
  select exists(select 1 from public.account_roles where user_id=u and role='owner') into is_owner;
- if not is_owner and account_xp < case when p_visibility='Public' then 2500 else 1200 end then
+ if not is_owner and account_xp < (case when p_visibility='Public' then 2500 else 1200 end) then
   raise exception 'Your account has not unlocked this challenge creation permission';
  end if;
  insert into public.challenge_drafts(host_id,title,description,visibility,kind)
