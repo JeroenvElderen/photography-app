@@ -1,10 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Image, ImageBackground, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { House, Compass, Plus, Trophy, UserRound, SlidersHorizontal, Search, Heart, Ellipsis, X, Mountain, PawPrint, Zap, Camera, Check, Bookmark, ImagePlus } from 'lucide-react-native';
+import { House, Compass, Plus, Trophy, UserRound, SlidersHorizontal, Search, Heart, Ellipsis, X, Mountain, PawPrint, Zap, Camera, Check, Bookmark, ImagePlus, Bell } from 'lucide-react-native';
+import Svg, { Defs, LinearGradient, Stop, Rect, Path } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
 
-const C = { bg:'#080C15', panel:'#141B29', line:'#293243', text:'#F5F5FA', muted:'#A5A9B8', purple:'#A66AF2', accent:'#7739BC' };
+const C = { bg:'#F7F7FC', panel:'#FFFFFF', line:'#E1E0ED', text:'#15172B', muted:'#63667C', purple:'#7135DB', accent:'#7828D9' };
+
+function Gradient({kind='accent'}:{kind?:'accent'|'photo'|'background'}) {
+ const colors=kind==='accent'?['#A72DF2','#7523DB','#5146E8']:kind==='photo'?['#00000000','#00000018','#000000B8']:['#F8F9FF','#FBFAFE','#EAE2FC'];
+ return <View pointerEvents="none" style={StyleSheet.absoluteFill}><Svg width="100%" height="100%"><Defs><LinearGradient id="fill" x1="0%" y1="0%" x2={kind==='photo'?'0%':'100%'} y2="100%"><Stop offset="0%" stopColor={colors[0]}/><Stop offset="55%" stopColor={colors[1]}/><Stop offset="100%" stopColor={colors[2]}/></LinearGradient></Defs><Rect width="100%" height="100%" fill="url(#fill)"/></Svg></View>;
+}
+function BrandMark(){return <Svg width={36} height={36} viewBox="0 0 40 40"><Defs><LinearGradient id="brand" x1="0%" y1="100%" x2="100%" y2="0%"><Stop offset="0%" stopColor="#A726F0"/><Stop offset="55%" stopColor="#7544F3"/><Stop offset="100%" stopColor="#367DF5"/></LinearGradient></Defs><Path d="M2 35 L18 3 L24 14 L12 35 Z M23 9 L39 35 L29 35 L20 19 Z" fill="url(#brand)"/></Svg>;}
+function FeedImage({uri}:{uri:string}){const [state,setState]=useState<'loading'|'ready'|'error'>('loading');const [attempt,setAttempt]=useState(0);return <View style={StyleSheet.absoluteFill}><Image key={attempt} source={{uri}} style={StyleSheet.absoluteFill} resizeMode="cover" onLoadStart={()=>setState('loading')} onLoad={()=>setState('ready')} onError={()=>setState('error')}/>{state!=='ready'&&<View style={s.imagePlaceholder}><Camera size={24} color={C.muted}/>{state==='error'?<Pressable onPress={e=>{e.stopPropagation();setState('loading');setAttempt(v=>v+1);}} style={s.retry}><Text style={s.muted}>Tap to retry</Text></Pressable>:<Text style={s.muted}>Loading photo</Text>}</View>}</View>;}
 const levels = ['Beginner','Hobbyist','Intermediate','Advanced','Professional'];
 const genres = ['Animals','Nature','Portraits','Action','Street','Architecture','Macro','Travel','Other'];
 const devices = ['Phone','DSLR','Mirrorless','Other'];
@@ -27,7 +35,7 @@ type Filters = {level:string[];device:string[];edit:string[];genre:string[]};
 const empty = ():Filters => ({level:[],device:[],edit:[],genre:[]});
 const count = (n:number) => n>=1000?(n/1000).toFixed(1)+'K':String(n);
 function Chip({label,active,onPress,Icon}:{label:string;active:boolean;onPress:()=>void;Icon?:React.ComponentType<any>}) {
- return <Pressable accessibilityRole="button" accessibilityState={{selected:active}} onPress={onPress} style={[s.chip,active&&s.chipActive]}>{Icon&&<Icon size={16} color={active?C.purple:C.text}/>}<Text style={[s.chipText,active&&{color:C.purple}]}>{label}</Text></Pressable>;
+ return <Pressable accessibilityRole="button" accessibilityState={{selected:active}} onPress={onPress} style={[s.chip,active&&s.chipActive]}>{active&&<Gradient/>}{Icon&&<Icon size={16} color={active?'#FFFFFF':C.text}/>}<Text style={[s.chipText,active&&{color:'#FFFFFF'}]}>{label}</Text></Pressable>;
 }
 function AppScreen(){
  const {width}=useWindowDimensions();
@@ -42,6 +50,8 @@ function AppScreen(){
  const [saved,setSaved]=useState<string[]>([]);
  const [preview,setPreview]=useState<Photo|null>(null);
  const [sort,setSort]=useState('Recommended');
+ const [draftSort,setDraftSort]=useState('Recommended');
+ const [newRatio,setNewRatio]=useState(.82);
  const [newUri,setNewUri]=useState('');
  const [newTitle,setNewTitle]=useState('');
  const [newGenre,setNewGenre]=useState('Animals');
@@ -59,22 +69,23 @@ function AppScreen(){
   const result=photos.filter(p=>(!q||[p.title,p.author,p.genre,p.level,p.device].join(' ').toLowerCase().includes(q))&&(!filters.genre.length||filters.genre.includes(p.genre))&&(!filters.level.length||filters.level.includes(p.level))&&(!filters.device.length||filters.device.includes(p.device))&&(!filters.edit.length||filters.edit.includes(p.edit)));
   return sort==='Most liked'?[...result].sort((a,b)=>b.likes-a.likes):result;
  },[photos,filters,query,sort]);
- const colWidth=(Math.min(width,700)-36)/2;
- function openFilters(){setDraft({...filters});setFilterOpen(true);}
+ const colWidth=(Math.min(width,700)-30)/2;
+ function openFilters(){setDraft({...filters});setDraftSort(sort);setFilterOpen(true);}
  async function pick(){
   try{
    const r=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:0.85});
-   if(!r.canceled){setNewUri(r.assets[0].uri);}
+   if(!r.canceled){const asset=r.assets[0];setNewUri(asset.uri);setNewRatio(asset.width>0&&asset.height>0?asset.width/asset.height:.82);}
   }catch{Alert.alert('Photo selection failed','Please try selecting a photo again.');}
  }
  function publish(){
   if(!newUri||!newTitle.trim()){Alert.alert('Add a photo and title');return;}
-  setPhotos(old=>[{id:'local-'+Date.now(),uri:newUri,title:newTitle.trim(),author:'You',genre:newGenre,level:newLevel,device:newDevice,edit:newEdit,likes:0,ratio:.82,own:true},...old]);
+  setPhotos(old=>[{id:'local-'+Date.now(),uri:newUri,title:newTitle.trim(),author:'You',genre:newGenre,level:newLevel,device:newDevice,edit:newEdit,likes:0,ratio:newRatio,own:true},...old]);
   setNewUri('');setNewTitle('');setFilters(empty());setQuery('');setSort('Recommended');setTab('Home');
  }
  function tile(p:Photo){
-  return <Pressable key={p.id} accessibilityLabel={'Open '+p.title} onPress={()=>setPreview(p)} style={[s.tile,{width:colWidth,height:colWidth/p.ratio}]}>
-   <Image source={{uri:p.uri}} style={StyleSheet.absoluteFill} resizeMode="cover"/>
+  return <Pressable key={p.id} accessibilityLabel={'Open '+p.title} onPress={()=>setPreview(p)} style={[s.tile,{width:colWidth,height:colWidth/Math.max(.5,Math.min(2,p.ratio))}]}>
+   <FeedImage key={p.uri} uri={p.uri}/>
+   <View pointerEvents="none" style={s.photoGradient}><Gradient kind="photo"/></View>
    <View style={s.tileBottom}>
     <Pressable accessibilityLabel={liked.includes(p.id)?'Unlike photo':'Like photo'} hitSlop={8} onPress={e=>{e.stopPropagation();like(p.id);}} style={s.inline}><Heart size={19} color={liked.includes(p.id)?C.purple:'#fff'} fill={liked.includes(p.id)?C.purple:'transparent'}/><Text style={s.tileText}>{count(p.likes+(liked.includes(p.id)?1:0))}</Text></Pressable>
     <Pressable accessibilityLabel="Photo details" hitSlop={8} onPress={e=>{e.stopPropagation();setPreview(p);}}><Ellipsis size={22} color="#fff"/></Pressable>
@@ -83,7 +94,7 @@ function AppScreen(){
  }
  function masonry(items:Photo[]){
   const cols:Photo[][]=[[],[]]; const h=[0,0];
-  items.forEach(p=>{const i=h[0]<=h[1]?0:1;cols[i].push(p);h[i]+=1/p.ratio+.05;});
+  items.forEach(p=>{const i=h[0]<=h[1]?0:1;cols[i].push(p);h[i]+=1/Math.max(.5,Math.min(2,p.ratio))+.05;});
   return items.length?<View style={s.masonry}>{cols.map((col,i)=><View key={i} style={{gap:8}}>{col.map(tile)}</View>)}</View>:<View style={s.empty}><Camera size={36} color={C.muted}/><Text style={s.heading}>No photographs found</Text><Text style={s.muted}>Try another filter or search.</Text><Chip label="Reset filters" active onPress={()=>{setFilters(empty());setQuery('');setSort('Recommended');}}/></View>;
  }
  function field(title:string,values:string[],key:keyof Filters){
@@ -91,12 +102,13 @@ function AppScreen(){
  }
  const competitions=[{title:'Animal Expressions',description:'Capture personality through animal photography.',genre:'Animals',level:'All skill levels'},{title:'The Art of Light',description:'Explore creative use of natural light.',genre:'Nature',level:'Beginner to advanced'},{title:'One Extraordinary Frame',description:'Tell a story through one photograph.',genre:'Open',level:'All skill levels'}];
  return <SafeAreaView style={s.safe}>
-  <StatusBar barStyle="light-content"/>
+  <StatusBar barStyle="dark-content"/>
+  <Gradient kind="background"/>
   <View style={s.shell}>
-   <View style={s.header}><Pressable onPress={()=>setTab('Home')} style={s.inline}><Mountain size={35} color={C.purple} strokeWidth={2.2}/><View><Text style={s.brand}>AtlasLens</Text><Text style={s.brandSub}>P H O T O G R A P H Y</Text></View></Pressable><View style={s.inline}><Pressable accessibilityLabel="Search photographs" style={s.iconButton} onPress={()=>{setTab('Home');setSearchOpen(v=>!v);}}><Search size={23} color={C.text}/></Pressable><Pressable accessibilityLabel="Your profile" style={s.avatar} onPress={()=>setTab('Profile')}><UserRound size={20} color={C.purple}/></Pressable></View></View>
+   <View style={s.header}><Pressable onPress={()=>setTab('Home')} style={s.inline}><BrandMark/><View><Text style={s.brand}>AtlasLens</Text><Text style={s.brandSub}>P H O T O G R A P H Y</Text></View></Pressable><View style={s.inline}><Pressable accessibilityLabel="Search photographs" style={s.iconButton} onPress={()=>{setTab('Home');setSearchOpen(v=>!v);}}><Search size={22} color={C.text}/></Pressable><Pressable accessibilityLabel="Notifications" style={s.iconButton} onPress={()=>Alert.alert('Notifications','No notifications yet. Live notifications will be available when accounts are connected.')}><Bell size={22} color={C.text}/></Pressable><Pressable accessibilityLabel="Your profile" style={s.avatar} onPress={()=>setTab('Profile')}><UserRound size={20} color={C.purple}/></Pressable></View></View>
    {(tab==='Home'||tab==='Discover')&&<>
     {searchOpen&&<TextInput autoFocus placeholder="Search photographs, genres, equipment…" placeholderTextColor={C.muted} value={query} onChangeText={setQuery} style={s.input}/>}
-    <View style={s.filterRow}><Pressable accessibilityLabel="Advanced photography filters" onPress={openFilters} style={s.filterButton}><SlidersHorizontal size={21} color="#fff"/>{activeCount>0&&<View style={s.dot}/>}</Pressable><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:7,alignItems:'center',paddingRight:12}}>
+    <View style={s.filterRow}><Pressable accessibilityLabel="Advanced photography filters" onPress={openFilters} style={s.filterButton}><Gradient/><SlidersHorizontal size={21} color="#fff"/>{activeCount>0&&<View style={s.dot}/>}</Pressable><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:7,alignItems:'center',paddingRight:12}}>
      <Chip label="All" active={!filters.genre.length} onPress={()=>setFilters(old=>({...old,genre:[]}))}/>
      {genres.map((g,i)=><Chip key={g} label={g} Icon={[PawPrint,Mountain,UserRound,Zap][i]} active={filters.genre.includes(g)} onPress={()=>setFilters(old=>({...old,genre:toggle(old.genre,g)}))}/>)}
     </ScrollView></View>
@@ -118,12 +130,12 @@ function AppScreen(){
     <View style={s.profile}><View style={[s.avatar,{width:76,height:76}]}><UserRound color={C.purple} size={36}/></View><Text style={s.pageTitle}>Your portfolio</Text><Text style={s.muted}>Local preview · no account connected</Text><View style={s.wrap}><Chip label={'Portfolio · '+photos.filter(p=>p.own).length} active={profileMode==='Portfolio'} onPress={()=>setProfileMode('Portfolio')}/><Chip label={'Saved · '+saved.length} active={profileMode==='Saved'} onPress={()=>setProfileMode('Saved')}/></View></View>
     {masonry(photos.filter(p=>profileMode==='Saved'?saved.includes(p.id):p.own))}
    </ScrollView>}
-   <View style={s.nav}>{tabs.map(({label,Icon})=><Pressable key={label} accessibilityRole="tab" accessibilityState={{selected:tab===label}} accessibilityLabel={label} onPress={()=>setTab(label)} style={s.navItem}>{label==='Create'?<View style={s.create}><Icon size={31} color="#fff"/></View>:<Icon size={25} color={tab===label?C.purple:C.muted} strokeWidth={1.8}/>}<Text numberOfLines={1} style={[s.navLabel,tab===label&&{color:C.purple}]}>{label}</Text></Pressable>)}</View>
+   <View style={s.nav}>{tabs.map(({label,Icon})=><Pressable key={label} accessibilityRole="tab" accessibilityState={{selected:tab===label}} accessibilityLabel={label} onPress={()=>setTab(label)} style={s.navItem}>{label==='Create'?<View style={s.create}><Gradient/><Icon size={29} color="#fff"/></View>:<Icon size={25} color={tab===label?C.purple:C.text} strokeWidth={1.8}/>}<Text numberOfLines={1} style={[s.navLabel,tab===label&&{color:C.purple}]}>{label==='Competition'?'Competitions':label}</Text>{tab===label&&label!=='Create'&&<View style={s.navIndicator}/>}</Pressable>)}</View>
   </View>
   <Modal visible={filterOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={()=>setFilterOpen(false)}><SafeAreaView style={s.modal}>
    <View style={s.modalHead}><View><Text style={s.pageTitle}>Refine your feed</Text><Text style={s.muted}>Find photography at every skill level.</Text></View><Pressable accessibilityLabel="Close filters" onPress={()=>setFilterOpen(false)}><X size={25} color={C.text}/></Pressable></View>
-   <ScrollView contentContainerStyle={{padding:20,gap:20}}>{field('Photography skill level',levels,'level')}{field('Photography genre',genres,'genre')}{field('Equipment',devices,'device')}{field('Editing style',edits,'edit')}<View style={s.section}><Text style={s.heading}>Sort by</Text><View style={s.wrap}>{['Recommended','Most liked'].map(v=><Chip key={v} label={v} active={sort===v} onPress={()=>setSort(v)}/>)}</View></View></ScrollView>
-   <View style={s.modalFooter}><Pressable onPress={()=>{setDraft(empty());setSort('Recommended');}} style={s.secondary}><Text style={s.body}>Clear all</Text></Pressable><Pressable onPress={()=>{setFilters(draft);setFilterOpen(false);}} style={[s.primary,{flex:1}]}><Text style={s.primaryText}>Apply filters</Text></Pressable></View>
+   <ScrollView contentContainerStyle={{padding:20,gap:20}}>{field('Photography skill level',levels,'level')}{field('Photography genre',genres,'genre')}{field('Equipment',devices,'device')}{field('Editing style',edits,'edit')}<View style={s.section}><Text style={s.heading}>Sort by</Text><View style={s.wrap}>{['Recommended','Most liked'].map(v=><Chip key={v} label={v} active={draftSort===v} onPress={()=>setDraftSort(v)}/>)}</View></View></ScrollView>
+   <View style={s.modalFooter}><Pressable onPress={()=>{setDraft(empty());setDraftSort('Recommended');}} style={s.secondary}><Text style={s.body}>Clear all</Text></Pressable><Pressable onPress={()=>{setFilters(draft);setSort(draftSort);setFilterOpen(false);}} style={[s.primary,{flex:1}]}><Text style={s.primaryText}>Apply filters</Text></Pressable></View>
   </SafeAreaView></Modal>
   <Modal visible={!!preview} animationType="slide" presentationStyle="pageSheet" onRequestClose={()=>setPreview(null)}><SafeAreaView style={s.modal}>{preview&&<><View style={s.modalHead}><Text style={s.heading}>Photograph</Text><Pressable accessibilityLabel="Close photo" onPress={()=>setPreview(null)}><X size={25} color={C.text}/></Pressable></View><ScrollView contentContainerStyle={s.page}><Image source={{uri:preview.uri}} style={{width:'100%',aspectRatio:preview.ratio,borderRadius:17,backgroundColor:C.panel}} resizeMode="contain"/><Text style={s.pageTitle}>{preview.title}</Text><Text style={s.muted}>{preview.author}</Text><View style={s.inline}><Pressable onPress={()=>like(preview.id)} style={s.secondary}><Heart color={C.purple} size={21} fill={liked.includes(preview.id)?C.purple:'transparent'}/><Text style={s.body}>{count(preview.likes+(liked.includes(preview.id)?1:0))}</Text></Pressable><Pressable onPress={()=>save(preview.id)} style={s.secondary}><Bookmark color={C.purple} size={21} fill={saved.includes(preview.id)?C.purple:'transparent'}/><Text style={s.body}>{saved.includes(preview.id)?'Saved':'Save'}</Text></Pressable></View><View style={s.wrap}>{[preview.genre,preview.level,preview.device,preview.edit].map((v,i)=><View key={i} style={s.chip}><Text style={s.chipText}>{v}</Text></View>)}</View></ScrollView></>}</SafeAreaView></Modal>
  </SafeAreaView>;
@@ -131,13 +143,13 @@ function AppScreen(){
 export default function App(){return <SafeAreaProvider><AppScreen/></SafeAreaProvider>;}
 const s=StyleSheet.create({
  safe:{flex:1,backgroundColor:C.bg},shell:{flex:1,width:'100%',maxWidth:700,alignSelf:'center'},
- header:{height:74,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:17},inline:{flexDirection:'row',alignItems:'center',gap:9},brand:{color:C.text,fontSize:27,fontWeight:'500',letterSpacing:-.8},brandSub:{color:C.muted,fontSize:8,letterSpacing:1.1,marginTop:1},
- avatar:{height:39,width:39,borderRadius:40,borderColor:'#7049A0',borderWidth:1,backgroundColor:C.panel,alignItems:'center',justifyContent:'center'},iconButton:{padding:7},
- filterRow:{flexDirection:'row',alignItems:'center',gap:9,paddingLeft:14,paddingBottom:11},filterButton:{width:43,height:43,borderRadius:22,backgroundColor:C.accent,justifyContent:'center',alignItems:'center'},dot:{position:'absolute',right:4,top:4,width:9,height:9,borderRadius:5,backgroundColor:'#fff'},
- chip:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,paddingHorizontal:13,paddingVertical:9,borderRadius:24,borderColor:C.line,borderWidth:1,backgroundColor:C.panel},chipActive:{borderColor:C.purple,backgroundColor:'#201531'},chipText:{color:C.text,fontSize:13,fontWeight:'500'},filterInfo:{color:C.muted,fontSize:12,marginHorizontal:14,marginBottom:8},
- feed:{paddingHorizontal:14,paddingBottom:18},masonry:{flexDirection:'row',gap:8,justifyContent:'center'},tile:{backgroundColor:C.panel,borderRadius:15,overflow:'hidden'},tileBottom:{position:'absolute',bottom:0,left:0,right:0,backgroundColor:'rgba(0,0,0,0.44)',flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:9},tileText:{color:'#fff',fontSize:12,fontWeight:'600'},
- nav:{flexDirection:'row',alignItems:'center',justifyContent:'space-around',backgroundColor:'#141B27',borderWidth:1,borderColor:C.line,borderRadius:27,marginHorizontal:12,marginTop:6,marginBottom:5,paddingVertical:9},navItem:{flex:1,alignItems:'center',justifyContent:'center',gap:4,minHeight:50},navLabel:{color:C.muted,fontSize:10,fontWeight:'500'},create:{width:45,height:45,backgroundColor:C.accent,borderRadius:24,justifyContent:'center',alignItems:'center',borderWidth:1,borderColor:C.purple},
- page:{padding:18,gap:16,paddingBottom:24},pageTitle:{fontSize:26,fontWeight:'700',color:C.text},heading:{fontSize:17,fontWeight:'600',color:C.text},body:{fontSize:15,color:C.text},muted:{fontSize:13,color:C.muted,lineHeight:19},section:{gap:10},wrap:{flexDirection:'row',flexWrap:'wrap',gap:8},input:{backgroundColor:C.panel,borderWidth:1,borderColor:C.line,borderRadius:13,color:C.text,fontSize:15,padding:13,marginHorizontal:14,marginBottom:10},
+ header:{height:60,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:12},inline:{flexDirection:'row',alignItems:'center',gap:5},brand:{color:C.text,fontSize:23,fontWeight:'800',letterSpacing:-.8},brandSub:{color:C.muted,fontSize:7,letterSpacing:1,marginTop:1},
+ avatar:{height:38,width:38,borderRadius:40,borderColor:'#D8C6FB',borderWidth:1.5,backgroundColor:'#F0E9FE',alignItems:'center',justifyContent:'center'},iconButton:{width:40,height:44,alignItems:'center',justifyContent:'center'},
+ filterRow:{flexDirection:'row',alignItems:'center',gap:8,paddingLeft:11,paddingTop:4,paddingBottom:12},filterButton:{width:44,height:44,borderRadius:22,overflow:'hidden',backgroundColor:C.accent,justifyContent:'center',alignItems:'center'},dot:{position:'absolute',right:4,top:4,width:9,height:9,borderRadius:5,backgroundColor:'#fff'},
+ chip:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,paddingHorizontal:13,minHeight:42,paddingVertical:9,borderRadius:24,borderColor:C.line,borderWidth:1,backgroundColor:'rgba(255,255,255,0.82)',overflow:'hidden'},chipActive:{borderColor:C.purple,backgroundColor:C.accent},chipText:{color:C.text,fontSize:13,fontWeight:'500'},filterInfo:{color:C.muted,fontSize:12,marginHorizontal:14,marginBottom:8},
+ feed:{paddingHorizontal:11,paddingBottom:102},masonry:{flexDirection:'row',gap:8,justifyContent:'center'},tile:{backgroundColor:'#EAE8F1',borderRadius:18,overflow:'hidden'},photoGradient:{position:'absolute',bottom:0,left:0,right:0,height:72},tileBottom:{position:'absolute',bottom:0,left:0,right:0,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:11,paddingVertical:12},tileText:{color:'#fff',fontSize:13,fontWeight:'600'},imagePlaceholder:{...StyleSheet.absoluteFillObject,alignItems:'center',justifyContent:'center',gap:8,backgroundColor:'#EAE8F1'},retry:{padding:8},
+ nav:{position:'absolute',left:12,right:12,bottom:5,flexDirection:'row',alignItems:'center',justifyContent:'space-around',backgroundColor:'rgba(255,255,255,0.94)',borderWidth:1,borderColor:'#FFFFFF',borderRadius:30,paddingVertical:7,paddingHorizontal:4,shadowColor:'#4E387B',shadowOpacity:.14,shadowRadius:15,shadowOffset:{width:0,height:5},elevation:7},navItem:{flex:1,alignItems:'center',justifyContent:'center',gap:4,minHeight:58},navLabel:{color:C.text,fontSize:10,fontWeight:'500'},navIndicator:{position:'absolute',bottom:0,width:24,height:3,borderRadius:3,backgroundColor:C.purple},create:{width:47,height:47,backgroundColor:C.accent,borderRadius:25,overflow:'hidden',justifyContent:'center',alignItems:'center',borderWidth:1,borderColor:'#AD79F8'},
+ page:{padding:18,gap:16,paddingBottom:102},pageTitle:{fontSize:26,fontWeight:'700',color:C.text},heading:{fontSize:17,fontWeight:'600',color:C.text},body:{fontSize:15,color:C.text},muted:{fontSize:13,color:C.muted,lineHeight:19},section:{gap:10},wrap:{flexDirection:'row',flexWrap:'wrap',gap:8},input:{backgroundColor:C.panel,borderWidth:1,borderColor:C.line,borderRadius:13,color:C.text,fontSize:15,padding:13,marginHorizontal:14,marginBottom:10},
  upload:{height:230,backgroundColor:C.panel,borderRadius:18,borderWidth:1,borderColor:C.line,alignItems:'center',justifyContent:'center',gap:10,overflow:'hidden'},
  primary:{backgroundColor:C.accent,borderRadius:14,minHeight:48,alignItems:'center',justifyContent:'center',padding:13},primaryText:{color:'#fff',fontWeight:'700',fontSize:15},secondary:{flexDirection:'row',gap:8,backgroundColor:C.panel,borderRadius:13,padding:13,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:C.line},
  modal:{flex:1,backgroundColor:C.bg},modalHead:{padding:20,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,borderBottomWidth:1,borderBottomColor:C.line},modalFooter:{flexDirection:'row',padding:18,gap:12,borderTopWidth:1,borderTopColor:C.line},
