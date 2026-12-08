@@ -7,7 +7,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.vanelderen.photographyapp"
+      "bundleIdentifier": "com.vanelderen.photographyapp",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.vanelderen.photographyapp"
@@ -21,6 +24,11 @@
           "microphonePermission": false
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "619213bc-a300-45e1-a689-2fa84fba8aec"
+      }
+    }
   }
 }
