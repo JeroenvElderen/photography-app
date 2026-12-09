@@ -1,0 +1,12 @@
+import React from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { House,Compass,Plus,Trophy,UserRound } from 'lucide-react-native';
+import Svg,{Defs,LinearGradient,Stop,Rect} from 'react-native-svg';
+const tabs=[{key:'Home',label:'Home',Icon:House},{key:'Discover',label:'Discover',Icon:Compass},{key:'Create',label:'Create',Icon:Plus},{key:'Competition',label:'Competitions',Icon:Trophy},{key:'Profile',label:'Profile',Icon:UserRound}] as const;
+export type AppTab=typeof tabs[number]['key'];
+export default function BottomNavigation({active,onChange,bottom,dark=true}:{active:AppTab;onChange:(tab:AppTab)=>void;bottom:number;dark?:boolean}){
+ return <View style={[s.dock,{bottom,backgroundColor:dark?'rgba(26,25,36,0.96)':'rgba(255,255,255,0.96)',borderColor:dark?'#34323F':'#E8E3F0'}]}>
+ {tabs.map(({key,label,Icon})=>{const selected=active===key;return <Pressable key={key} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{selected}} onPress={()=>onChange(key)} style={s.item}>{key==='Create'?<View style={s.createGlow}><View style={s.create}><Svg width="100%" height="100%" style={StyleSheet.absoluteFill}><Defs><LinearGradient id="create" x1="0%" y1="0%" x2="100%" y2="100%"><Stop offset="0%" stopColor="#C5A3FF"/><Stop offset="55%" stopColor="#8050FF"/><Stop offset="100%" stopColor="#4B26DD"/></LinearGradient></Defs><Rect width="100%" height="100%" fill="url(#create)"/></Svg><Plus size={29} strokeWidth={1.8} color="#FFFFFF"/></View></View>:<><Icon size={27} strokeWidth={1.65} color={selected?(dark?'#E7D7FF':'#7135DB'):(dark?'#F8F7FD':'#202031')}/>{selected&&<View style={[s.indicator,{backgroundColor:dark?'#D2ADFF':'#7135DB'}]}/>}</>}</Pressable>})}
+ </View>;
+}
+const s=StyleSheet.create({dock:{position:'absolute',left:9,right:9,zIndex:50,height:65,borderRadius:34,borderWidth:1,flexDirection:'row',alignItems:'center',paddingHorizontal:6,shadowColor:'#000000',shadowOpacity:.26,shadowRadius:15,shadowOffset:{width:0,height:5},elevation:10},item:{flex:1,height:58,alignItems:'center',justifyContent:'center'},createGlow:{borderRadius:28,shadowColor:'#8A4BFF',shadowOpacity:.75,shadowRadius:12,shadowOffset:{width:0,height:1}},create:{width:50,height:50,borderRadius:25,borderWidth:1,borderColor:'#B99AFF',overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:'#7940F4'},indicator:{position:'absolute',bottom:3,width:38,height:3,borderRadius:3,shadowColor:'#9B58FF',shadowOpacity:.85,shadowRadius:5,shadowOffset:{width:0,height:0}}});
