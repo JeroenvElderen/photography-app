@@ -1,6 +1,6 @@
 import React,{useState} from 'react';
 import { Alert,Image,Pressable,ScrollView,Share,StatusBar,StyleSheet,Text,View,useWindowDimensions } from 'react-native';
-import { ArrowLeft,Bookmark,Camera,ChevronDown,ChevronRight,Clock,Ellipsis,Heart,Maximize2,MessageCircle,ScanLine,Send,UserRound } from 'lucide-react-native';
+import { ArrowLeft,Bookmark,Camera,ChevronDown,ChevronRight,Clock,Ellipsis,Heart,Maximize2,MessageCircle,ScanLine,Send,Trophy,UserRound } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AtlasMark } from './AppHeader';
 import BottomNavigation,{type AppTab} from './BottomNavigation';
@@ -8,9 +8,9 @@ import CommentsSheet,{type PhotoComment} from './CommentsSheet';
 import { metadataLabels,type PhotoMetadata } from '../metadata';
 
 type DetailPhoto={id:string;uri:string;title:string;author:string;description?:string;genre:string;level:string;device:string;edit:string;likes:number;ratio:number;metadata?:PhotoMetadata;own?:boolean};
-type Props={photo:DetailPhoto;liked:boolean;saved:boolean;comments:readonly PhotoComment[];author:string;topInset:number;bottomInset:number;commentsEnabled:boolean;onLike:()=>void;onSave:()=>void;onClose:()=>void;onNavigate:(tab:AppTab)=>void;onPostComment:(body:string,parentId?:string)=>void;onLikeComment:(id:string)=>void;renderExpanded:(close:()=>void)=>React.ReactNode};
+type Props={activeTab:AppTab;photo:DetailPhoto;liked:boolean;saved:boolean;comments:readonly PhotoComment[];author:string;topInset:number;bottomInset:number;commentsEnabled:boolean;onLike:()=>void;onSave:()=>void;onClose:()=>void;onNavigate:(tab:AppTab)=>void;onPostComment:(body:string,parentId?:string)=>void;onLikeComment:(id:string)=>void;renderExpanded:(close:()=>void)=>React.ReactNode};
 const compact=(n:number)=>n>=1000000?(n/1000000).toFixed(1).replace(/\.0$/,'')+'M':n>=1000?(n/1000).toFixed(1).replace(/\.0$/,'')+'K':String(n);
-export default function PhotoDetail({photo,liked,saved,comments,author,topInset,bottomInset,commentsEnabled,onLike,onSave,onClose,onNavigate,onPostComment,onLikeComment,renderExpanded}:Props){
+export default function PhotoDetail({activeTab,photo,liked,saved,comments,author,topInset,bottomInset,commentsEnabled,onLike,onSave,onClose,onNavigate,onPostComment,onLikeComment,renderExpanded}:Props){
  const {width,height}=useWindowDimensions();const [expanded,setExpanded]=useState(false);const [commentsOpen,setCommentsOpen]=useState(false);const [metadataOpen,setMetadataOpen]=useState(false);const [failed,setFailed]=useState(false);const [attempt,setAttempt]=useState(0);
  const m=photo.metadata??{};const ratio=Number.isFinite(photo.ratio)&&photo.ratio>0?photo.ratio:1;
  const imageHeight=Math.min(height*.49,Math.max(180,width/ratio));
@@ -32,9 +32,9 @@ export default function PhotoDetail({photo,liked,saved,comments,author,topInset,
  {!!tags.length&&<View style={s.tags}>{tags.map(tag=><View key={tag} style={s.tag}><Text style={s.tagText}>#{tag.toLowerCase().replace(/\s+/g,'')}</Text></View>)}</View>}
  <Pressable onPress={()=>setMetadataOpen(v=>!v)} accessibilityRole="button" accessibilityState={{expanded:metadataOpen}} style={s.metadataBar}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.metadataItems}>{summary.filter(item=>item.value).length?summary.filter(item=>item.value).map(({key,value,Icon})=><View key={key} style={s.metadataItem}>{Icon&&<Icon size={15} strokeWidth={1.7} color="#DCD0EE"/>}<Text style={s.metadataText}>{value}</Text></View>):<Text style={s.muted}>Camera details unavailable</Text>}</ScrollView><ChevronDown size={18} color="#C9B6E9" style={{transform:[{rotate:metadataOpen?'180deg':'0deg'}]}}/></Pressable>
  {metadataOpen&&<View style={s.metadataDetails}>{Object.entries(metadataLabels).flatMap(([key,label])=>{const value=m[key as keyof PhotoMetadata];return value?[<View key={key} style={s.metadataRow}><Text style={s.muted}>{label}</Text><Text style={s.metadataValue}>{value}</Text></View>]:[];})}{!m.editingSoftware&&<Text style={s.muted}>Editing software: not recorded</Text>}</View>}
- <Pressable accessibilityLabel="Explore competitions" onPress={()=>onNavigate('Competition')} style={s.competition}><View style={{flex:1,gap:3}}><Text style={s.author}>Explore competitions</Text><Text style={s.muted}>Find your next challenge</Text></View><ChevronRight size={23} color="#D5B6FF"/></Pressable>
+ <Pressable accessibilityLabel="Explore competitions" onPress={()=>onNavigate('Competition')} style={s.competition}><Trophy size={29} strokeWidth={1.7} color="#EFC56B"/><View style={{flex:1,gap:3}}><Text style={s.author}>Explore competitions</Text><Text style={s.muted}>Find your next challenge</Text></View><ChevronRight size={23} color="#D5B6FF"/></Pressable>
  </View></ScrollView>
- <BottomNavigation active="Home" onChange={onNavigate} bottom={dockBottom} dark/>
+ <BottomNavigation active={activeTab} onChange={onNavigate} bottom={dockBottom} dark/>
  {commentsOpen&&<CommentsSheet comments={comments} author={author} bottomInset={bottomInset} onClose={()=>setCommentsOpen(false)} onPost={onPostComment} onLike={onLikeComment} enabled={commentsEnabled}/>}
  </SafeAreaView></View>;
 }
