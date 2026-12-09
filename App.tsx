@@ -4,6 +4,9 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import { House, Compass, Plus, Trophy, UserRound, SlidersHorizontal, Search, Heart, Ellipsis, X, Mountain, PawPrint, Zap, Camera, Check, Bookmark, ImagePlus, Bell, Info, MessageCircle, Share2, ChevronDown, Pencil, Award } from 'lucide-react-native';
 import Svg, { Defs, LinearGradient, Stop, Rect, Path } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
+import AppHeader,{AtlasMark} from './components/AppHeader';
+import BottomNavigation,{type AppTab} from './components/BottomNavigation';
+import HomeGallery from './components/HomeGallery';
 import { extractMetadata, inferDevice, metadataLabels, type PhotoMetadata } from './metadata';
 import { cloudConfigured, supabase, getClient, attachAuthRefresh, loadSnapshot, publishCloudPhoto, updateCloudProfile, setCloudReaction, createChallengeDraft, type ChallengeDraft, type Session, type Snapshot } from './cloud';
 import { ranks, PHOTO_XP, progression as getProgression, rankTransactions, balanceOf, changeEntry, prizeDistribution, getVerifiedRewards, rewardCutoff, type VerifiedResult, type LocalWallet } from './economy';
@@ -15,7 +18,7 @@ function Gradient({kind='accent'}:{kind?:'accent'|'photo'|'background'}) {
  const opacities=kind==='photo'?[0,0.12,0.68]:[1,1,1];
  return <View pointerEvents="none" style={StyleSheet.absoluteFill}><Svg width="100%" height="100%"><Defs><LinearGradient id="fill" x1="0%" y1="0%" x2={kind==='photo'?'0%':'100%'} y2="100%"><Stop offset="0%" stopColor={colors[0]} stopOpacity={opacities[0]}/><Stop offset="55%" stopColor={colors[1]} stopOpacity={opacities[1]}/><Stop offset="100%" stopColor={colors[2]} stopOpacity={opacities[2]}/></LinearGradient></Defs><Rect width="100%" height="100%" fill="url(#fill)"/></Svg></View>;
 }
-function BrandMark(){return <Svg width={36} height={36} viewBox="0 0 40 40"><Defs><LinearGradient id="brand" x1="0%" y1="100%" x2="100%" y2="0%"><Stop offset="0%" stopColor="#A726F0"/><Stop offset="55%" stopColor="#7544F3"/><Stop offset="100%" stopColor="#367DF5"/></LinearGradient></Defs><Path d="M2 35 L18 3 L24 14 L12 35 Z M23 9 L39 35 L29 35 L20 19 Z" fill="url(#brand)"/></Svg>;}
+function BrandMark(){return <AtlasMark/>;}
 function FeedImage({uri}:{uri:string}){const [failed,setFailed]=useState(false);const [attempt,setAttempt]=useState(0);return <View style={[StyleSheet.absoluteFill,{backgroundColor:'#F0F0F3'}]}><Image key={attempt} source={{uri}} style={{width:'100%',height:'100%'}} resizeMode="cover" onLoad={()=>setFailed(false)} onError={()=>setFailed(true)}/>{failed&&<View style={s.imagePlaceholder}><Pressable onPress={e=>{e.stopPropagation();setFailed(false);setAttempt(v=>v+1);}} style={s.retry}><Camera size={22} color={C.muted}/><Text style={s.muted}>Retry</Text></Pressable></View>}</View>;}
 type CompetitionKind='Standard'|'Flash';
 type Competition={title:string;description:string;genre:string;kind:CompetitionKind;fee:number;duration:string;photoId:string};
@@ -42,8 +45,7 @@ const initial:Photo[] = [
 {id:'7',uri:image('photo-1500648767791-00dcc994a43e'),title:'A quiet moment',author:'Demo photographer',genre:'Portraits',level:'Visionary',device:'Mirrorless',edit:'Creative editing',likes:612,ratio:.76},
 {id:'8',uri:image('photo-1500530855697-b586d89ba3ee'),title:'On the road',author:'Demo photographer',genre:'Travel',level:'Observer',device:'Phone',edit:'Unedited',likes:240,ratio:1.2}
 ];
-const tabs = [{label:'Home',Icon:House},{label:'Discover',Icon:Compass},{label:'Create',Icon:Plus},{label:'Competition',Icon:Trophy},{label:'Profile',Icon:UserRound}] as const;
-type Tab = typeof tabs[number]['label'];
+type Tab=AppTab;
 type Filters = {level:string[];device:string[];edit:string[];genre:string[]};
 const empty = ():Filters => ({level:[],device:[],edit:[],genre:[]});
 const count = (n:number) => n>=1000?(n/1000).toFixed(1)+'K':String(n);
@@ -77,8 +79,9 @@ function AppScreen({session}:{session:Session|null}){
  const [discoverQuery,setDiscoverQuery]=useState('');
  const query=tab==='Discover'?discoverQuery:homeQuery;
  const setQuery=tab==='Discover'?setDiscoverQuery:setHomeQuery;
- const [searchOpen,setSearchOpen]=useState(false);
+ const [focusDiscoverSearch,setFocusDiscoverSearch]=useState(false);
  const discoverSearchRef=React.useRef<TextInput>(null);
+ useEffect(()=>{if(tab==='Discover'&&focusDiscoverSearch){const timer=setTimeout(()=>{discoverSearchRef.current?.focus();setFocusDiscoverSearch(false);},100);return ()=>clearTimeout(timer);}},[tab,focusDiscoverSearch]);
  const [liked,setLiked]=useState<string[]>([]);
  const [saved,setSaved]=useState<string[]>([]);
  const [preview,setPreview]=useState<Photo|null>(null);
@@ -235,22 +238,13 @@ function AppScreen({session}:{session:Session|null}){
  {title:'A Moment in Motion',description:'Capture a fleeting moment in a single frame.',genre:'Action',kind:'Flash',fee:5,duration:'24 hours',photoId:'3'},
  {title:'After the Light',description:'Find an extraordinary detail in everyday light.',genre:'Open',kind:'Flash',fee:5,duration:'6 hours',photoId:'8'}
  ];
- return <SafeAreaView edges={['top','left','right']} style={s.safe}>
-  <StatusBar barStyle="dark-content"/>
+ return <SafeAreaView edges={['top','left','right']} style={[s.safe,tab==='Home'&&{backgroundColor:'#090B13'}]}>
+  <StatusBar barStyle={tab==='Home'?'light-content':'dark-content'}/>
   <View style={s.shell}>
-   <View style={s.header}><Pressable onPress={()=>setTab('Home')} style={s.inline}><BrandMark/><View><Text style={s.brand}>AtlasLens</Text><Text style={s.brandSub}>P H O T O G R A P H Y</Text></View></Pressable><View style={s.inline}><Pressable accessibilityLabel="Search photographs" style={s.iconButton} onPress={()=>{if(tab==='Discover'){discoverSearchRef.current?.focus();return;}setTab('Home');setSearchOpen(v=>!v);}}><Search size={22} color={C.text}/></Pressable><Pressable accessibilityLabel="Notifications" style={s.iconButton} onPress={()=>Alert.alert('Notifications','No notifications yet. Live notifications will be available when accounts are connected.')}><Bell size={22} color={C.text}/></Pressable><Pressable accessibilityLabel="Your profile" style={s.avatar} onPress={()=>setTab('Profile')}><UserRound size={20} color={C.purple}/></Pressable></View></View>
+   <AppHeader dark={tab==='Home'} balance={cloud&&!snapshot?null:coinBalance} onHome={()=>setTab('Home')} onSearch={()=>{setFocusDiscoverSearch(true);setTab('Discover');}} onWallet={()=>setWalletOpen(true)} onNotifications={()=>Alert.alert('Notifications','No notifications yet. Live notifications are not connected in this beta.')}/>
    {cloud&&cloudError!==''&&<Pressable onPress={()=>void refreshCloud()} style={s.cloudNotice}><Text style={s.muted}>Cloud sync failed · Tap to retry</Text><Text style={s.muted} numberOfLines={2}>{cloudError}</Text></Pressable>}
    {cloud&&cloudBusy&&!snapshot&&<View style={s.cloudNotice}><ActivityIndicator color={C.purple}/><Text style={s.muted}>Loading your account…</Text></View>}
-   {tab==='Home'&&<>
-    {searchOpen&&<TextInput autoFocus placeholder="Search photographs, genres, equipment…" placeholderTextColor={C.muted} value={query} onChangeText={setQuery} style={s.input}/>}
-    {cloud&&<Pressable onPress={()=>void refreshCloud()} style={s.cloudRefresh}><Text style={s.rankLinkText}>{cloudBusy?'Refreshing…':'Refresh feed'}</Text></Pressable>}
-    <View style={s.filterRow}><Pressable accessibilityLabel="Advanced photography filters" onPress={openFilters} style={s.filterButton}><Gradient/><SlidersHorizontal size={21} color="#fff"/>{activeCount>0&&<View style={s.dot}/>}</Pressable><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:7,alignItems:'center',paddingRight:12}}>
-     <Chip label="All" active={!filters.genre.length} onPress={()=>setFilters(old=>({...old,genre:[]}))}/>
-     {genres.map((g,i)=><Chip key={g} label={g} Icon={[PawPrint,Mountain,UserRound,Zap][i]} active={filters.genre.includes(g)} onPress={()=>setFilters(old=>({...old,genre:toggle(old.genre,g)}))}/>)}
-    </ScrollView></View>
-    {activeCount>0&&<Text style={s.filterInfo}>{visible.length} photographs · {activeCount} active filters</Text>}
-    <ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} style={s.scroll} showsVerticalScrollIndicator={false} contentContainerStyle={[s.feed,{paddingBottom:contentBottom}]}>{masonry(visible)}</ScrollView>
-   </>}
+   {tab==='Home'&&<HomeGallery photos={photos} bottomPadding={contentBottom} onOpen={setPreview} onCreate={()=>setTab('Create')} loading={cloudBusy&&!snapshot} refreshing={cloudBusy&&!!snapshot} onRefresh={cloud?()=>void refreshCloud():undefined}/>}
    {tab==='Discover'&&<ScrollView contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} style={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={[s.discoverPage,{paddingBottom:contentBottom}]}>
     <View style={s.discoverIntro}><Text style={s.pageTitle}>Discover</Text></View>
     <View style={s.discoverSearchRow}><View style={s.discoverSearch}><Search size={19} color={C.muted}/><TextInput ref={discoverSearchRef} accessibilityLabel="Search Discover" value={query} onChangeText={setQuery} placeholder="Search photography" placeholderTextColor={C.muted} style={s.discoverInput} returnKeyType="search"/>{query.length>0&&<Pressable accessibilityLabel="Clear search" onPress={()=>setQuery('')}><X size={18} color={C.muted}/></Pressable>}</View><Pressable accessibilityLabel="Advanced Discover filters" onPress={openFilters} style={s.filterButton}><SlidersHorizontal size={20} color={C.purple}/>{activeCount>0&&<View style={[s.dot,{backgroundColor:C.purple}]}/>}</Pressable></View>
@@ -283,7 +277,7 @@ function AppScreen({session}:{session:Session|null}){
     {cloud&&<View style={s.accountActions}><Pressable onPress={()=>void refreshCloud()}><Text style={s.rankLinkText}>Sync account</Text></Pressable><Pressable onPress={()=>Alert.alert('Sign out?','Your photos and wallet stay in your account.',[{text:'Cancel',style:'cancel'},{text:'Sign out',style:'destructive',onPress:()=>{void getClient().auth.signOut().then(({error})=>{if(error)Alert.alert('Sign out failed',error.message);});}}])}><Text style={s.rankLinkText}>Sign out</Text></Pressable></View>}
     {photos.some(p=>profileMode==='Saved'?saved.includes(p.id):p.own)?masonry(photos.filter(p=>profileMode==='Saved'?saved.includes(p.id):p.own)):<View style={s.profileEmpty}><Camera size={30} color={C.muted}/><Text style={s.heading}>{profileMode==='Saved'?'No saved photographs':'Your portfolio starts here'}</Text><Text style={s.muted}>{profileMode==='Saved'?'Save photographs you love.':'Publish your first photograph.'}</Text><Pressable onPress={()=>setTab(profileMode==='Saved'?'Discover':'Create')}><Text style={s.rankLinkText}>{profileMode==='Saved'?'Explore photographs':'Add a photograph'}</Text></Pressable></View>}
    </ScrollView>}
-   <View style={[s.nav,{bottom:dockBottom}]}>{tabs.map(({label,Icon})=><Pressable key={label} accessibilityRole="tab" accessibilityState={{selected:tab===label}} accessibilityLabel={label} onPress={()=>setTab(label)} style={s.navItem}>{label==='Create'?<View style={s.create}><Gradient/><Icon size={29} color="#fff"/></View>:<Icon size={25} color={tab===label?C.purple:C.text} strokeWidth={1.8}/>}<Text numberOfLines={1} style={[s.navLabel,tab===label&&{color:C.purple}]}>{label==='Competition'?'Competitions':label}</Text>{tab===label&&label!=='Create'&&<View style={s.navIndicator}/>}</Pressable>)}</View>
+   <BottomNavigation active={tab} onChange={setTab} bottom={dockBottom} dark={tab==='Home'}/>
   </View>
   <Modal visible={filterOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={()=>setFilterOpen(false)}><SafeAreaView style={s.modal}>
    <View style={s.modalHead}><View><Text style={s.pageTitle}>Refine your feed</Text><Text style={s.muted}>Find photography at every skill level.</Text></View><Pressable accessibilityLabel="Close filters" onPress={()=>setFilterOpen(false)}><X size={25} color={C.text}/></Pressable></View>
